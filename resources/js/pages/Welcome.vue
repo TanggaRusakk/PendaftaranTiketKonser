@@ -2,6 +2,7 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ArrowRight, CalendarDays, Check, CheckCircle2, ChevronDown, Clock3, Copy, Menu, Search, ShieldCheck, Ticket, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { useTicketRealtime } from '@/composables/useTicketRealtime';
 
 interface TicketTier {
     id: string;
@@ -55,6 +56,9 @@ const props = defineProps<{
     recentTicket?: BookedTicket | null;
     flash?: { success?: string; error?: string };
 }>();
+
+// Jumlah tiket terverifikasi ikut ter-update realtime saat ada pesanan baru dari pengunjung lain.
+useTicketRealtime(() => router.reload({ only: ['totalBookedCount'] }));
 
 const form = useForm({
     full_name: '',

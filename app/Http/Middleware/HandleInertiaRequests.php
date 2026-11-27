@@ -45,6 +45,10 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'supabase' => [
+                'url' => config('services.supabase.url'),
+                'key' => config('services.supabase.publishable_key'),
+            ],
         ]);
     }
 }

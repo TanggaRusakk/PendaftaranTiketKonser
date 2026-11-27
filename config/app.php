@@ -15,6 +15,12 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Email (pisahkan koma) yang boleh mengelola data tiket di dashboard. Kosong = tidak ada admin.
+    'admin_emails' => array_values(array_filter(array_map(
+        fn ($email) => strtolower(trim($email)),
+        explode(',', (string) env('ADMIN_EMAILS', ''))
+    ))),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -33,6 +33,11 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    public function isAdmin(): bool
+    {
+        return in_array(strtolower($this->email), config('app.admin_emails'), true);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
