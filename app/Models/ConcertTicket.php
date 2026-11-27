@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ConcertTicket extends Model
 {
     protected $fillable = [
+        'user_id',
         'booking_code',
         'full_name',
         'email',

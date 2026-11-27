@@ -44,24 +44,21 @@ const closeModal = () => {
 
 <template>
     <div class="space-y-6">
-        <HeadingSmall title="Delete account" description="Delete your account and all of its resources" />
+        <HeadingSmall title="Hapus akun" description="Hapus akunmu secara permanen." />
         <div class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10">
             <div class="relative space-y-0.5 text-red-600 dark:text-red-100">
-                <p class="font-medium">Warning</p>
-                <p class="text-sm">Please proceed with caution, this cannot be undone.</p>
+                <p class="font-medium">Perhatian</p>
+                <p class="text-sm">Akun yang dihapus tidak bisa dikembalikan. Tiket yang sudah dipesan tetap berlaku.</p>
             </div>
             <Dialog>
                 <DialogTrigger as-child>
-                    <Button variant="destructive">Delete account</Button>
+                    <Button variant="destructive">Hapus akun</Button>
                 </DialogTrigger>
                 <DialogContent>
                     <form class="space-y-6" @submit="deleteUser">
                         <DialogHeader class="space-y-3">
-                            <DialogTitle>Are you sure you want to delete your account?</DialogTitle>
-                            <DialogDescription>
-                                Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your
-                                password to confirm you would like to permanently delete your account.
-                            </DialogDescription>
+                            <DialogTitle>Yakin ingin menghapus akunmu?</DialogTitle>
+                            <DialogDescription> Akun akan dihapus permanen. Masukkan password untuk mengonfirmasi. </DialogDescription>
                         </DialogHeader>
 
                         <div class="grid gap-2">
@@ -72,11 +69,11 @@ const closeModal = () => {
 
                         <DialogFooter>
                             <DialogClose as-child>
-                                <Button variant="secondary" @click="closeModal"> Cancel </Button>
+                                <Button variant="secondary" @click="closeModal"> Batal </Button>
                             </DialogClose>
 
                             <Button variant="destructive" :disabled="form.processing">
-                                <button type="submit">Delete account</button>
+                                <button type="submit">Hapus akun</button>
                             </Button>
                         </DialogFooter>
                     </form>

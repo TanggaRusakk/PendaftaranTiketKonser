@@ -21,8 +21,8 @@ const submit = () => {
 </script>
 
 <template>
-    <AuthLayout title="Confirm your password" description="This is a secure area of the application. Please confirm your password before continuing.">
-        <Head title="Confirm password" />
+    <AuthLayout title="Konfirmasi password" description="Masukkan password akunmu sebelum melanjutkan.">
+        <Head title="Konfirmasi password" />
 
         <form @submit.prevent="submit">
             <div class="space-y-6">
@@ -42,9 +42,9 @@ const submit = () => {
                 </div>
 
                 <div class="flex items-center">
-                    <Button class="w-full" :disabled="form.processing">
+                    <Button class="h-11 w-full" :disabled="form.processing">
                         <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
-                        Confirm Password
+                        Konfirmasi
                     </Button>
                 </div>
             </div>

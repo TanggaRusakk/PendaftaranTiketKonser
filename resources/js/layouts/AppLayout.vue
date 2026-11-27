@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
+import SiteLayout from '@/layouts/SiteLayout.vue';
 import type { BreadcrumbItemType } from '@/types';
 
-interface Props {
-    breadcrumbs?: BreadcrumbItemType[];
-}
-
-withDefaults(defineProps<Props>(), {
+// Halaman akun (pengaturan, kelola tiket) memakai header & footer yang sama dengan halaman utama.
+withDefaults(defineProps<{ breadcrumbs?: BreadcrumbItemType[] }>(), {
     breadcrumbs: () => [],
 });
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
-        <slot />
-    </AppLayout>
+    <SiteLayout>
+        <div class="mx-auto w-full max-w-6xl px-5 py-10 lg:px-8">
+            <slot />
+        </div>
+    </SiteLayout>
 </template>

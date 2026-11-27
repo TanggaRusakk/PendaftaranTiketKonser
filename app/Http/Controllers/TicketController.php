@@ -193,6 +193,7 @@ class TicketController extends Controller
         } while (ConcertTicket::where('booking_code', $bookingCode)->exists());
 
         $ticket = ConcertTicket::create([
+            'user_id' => $request->user()->id,
             'booking_code' => $bookingCode,
             'full_name' => $validated['full_name'],
             'email' => strtolower($validated['email']),
@@ -256,6 +257,14 @@ class TicketController extends Controller
         return response()->json([
             'success' => true,
             'ticket' => $ticket,
+        ]);
+    }
+
+    public function mine(Request $request)
+    {
+        return Inertia::render('MyTickets', [
+            'event' => $this->getEventData(),
+            'tickets' => $request->user()->concertTickets()->latest()->get(),
         ]);
     }
 

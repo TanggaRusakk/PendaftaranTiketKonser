@@ -29,22 +29,11 @@ test('guests are redirected to the login page', function () {
     $response->assertRedirect('/login');
 });
 
-test('authenticated users can visit the dashboard', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
-
-    $response = $this->get('/dashboard');
-    $response->assertStatus(200);
-});
-
-test('non-admin users do not see ticket data', function () {
+test('non-admin users are sent to their own tickets instead of the admin page', function () {
     makeTicket();
     $this->actingAs(User::factory()->create());
 
-    $this->get('/dashboard')->assertInertia(fn ($page) => $page
-        ->component('Dashboard')
-        ->where('isAdmin', false)
-        ->missing('tickets'));
+    $this->get('/dashboard')->assertRedirect(route('tickets.mine'));
 });
 
 test('admin sees tickets, stats and can filter', function () {
@@ -54,7 +43,6 @@ test('admin sees tickets, stats and can filter', function () {
     $this->actingAs(User::factory()->create(['email' => 'Admin@Example.com']));
 
     $this->get('/dashboard')->assertInertia(fn ($page) => $page
-        ->where('isAdmin', true)
         ->has('tickets', 2)
         ->where('stats.orders', 2)
         ->where('stats.tickets', 2)

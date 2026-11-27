@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\ConcertTicket as ConcertTicketMail;
 use App\Models\ConcertTicket;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -40,7 +41,8 @@ class ConcertTicketTest extends TestCase
             'agree_terms' => true,
         ];
 
-        $response = $this->post('/ticket/register', $payload);
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)->post('/ticket/register', $payload);
 
         $response->assertRedirect('/');
         $response->assertSessionHas('success');
@@ -64,12 +66,52 @@ class ConcertTicketTest extends TestCase
             'admin_fee' => 5000,
             'total_price' => 2095000,
             'status' => 'CONFIRMED',
+            'user_id' => $user->id,
         ]);
+    }
+
+    public function test_guest_must_log_in_before_ordering(): void
+    {
+        $this->post('/ticket/register', [])->assertRedirect('/login');
+        $this->get('/pesan')->assertRedirect('/login');
+        $this->assertDatabaseCount('concert_tickets', 0);
+    }
+
+    public function test_user_sees_only_their_own_tickets(): void
+    {
+        $user = User::factory()->create();
+        $mine = ConcertTicket::create($this->ticketData(['booking_code' => 'NEON-2027-MINE1', 'user_id' => $user->id]));
+        ConcertTicket::create($this->ticketData(['booking_code' => 'NEON-2027-OTHER', 'user_id' => User::factory()->create()->id]));
+
+        $this->actingAs($user)->get('/tiket-saya')->assertInertia(fn ($page) => $page
+            ->component('MyTickets')
+            ->has('tickets', 1)
+            ->where('tickets.0.booking_code', $mine->booking_code)
+        );
+    }
+
+    private function ticketData(array $overrides = []): array
+    {
+        return array_merge([
+            'full_name' => 'Citra Lestari',
+            'email' => 'citra@example.com',
+            'phone' => '081298765432',
+            'identity_number' => '3171012345670002',
+            'ticket_tier' => 'vip',
+            'ticket_price' => 1750000,
+            'quantity' => 1,
+            'subtotal' => 1750000,
+            'tax_amount' => 175000,
+            'admin_fee' => 5000,
+            'total_price' => 1930000,
+            'payment_method' => 'qris',
+            'status' => 'CONFIRMED',
+        ], $overrides);
     }
 
     public function test_ticket_validation_fails_on_missing_fields(): void
     {
-        $response = $this->post('/ticket/register', []);
+        $response = $this->actingAs(User::factory()->create())->post('/ticket/register', []);
 
         $response->assertSessionHasErrors([
             'full_name',

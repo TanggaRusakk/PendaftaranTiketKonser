@@ -10,8 +10,9 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        // Dashboard = halaman kelola tiket admin; pengunjung biasa diarahkan ke tiket miliknya.
         if (! $request->user()->isAdmin()) {
-            return Inertia::render('Dashboard', ['isAdmin' => false]);
+            return redirect()->route('tickets.mine');
         }
 
         $filters = $request->validate([

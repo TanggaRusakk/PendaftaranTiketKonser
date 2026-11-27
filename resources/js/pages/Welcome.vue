@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { ArrowRight, CalendarDays, Check, CheckCircle2, ChevronDown, Clock3, Copy, Menu, Search, ShieldCheck, Ticket, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
 import { useTicketRealtime } from '@/composables/useTicketRealtime';
+import SiteLayout from '@/layouts/SiteLayout.vue';
+import type { SharedData } from '@/types';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowRight, CalendarDays, Check, CheckCircle2, ChevronDown, Clock3, Copy, LogIn, ShieldCheck, X } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 interface TicketTier {
     id: string;
@@ -60,9 +62,12 @@ const props = defineProps<{
 // Jumlah tiket terverifikasi ikut ter-update realtime saat ada pesanan baru dari pengunjung lain.
 useTicketRealtime(() => router.reload({ only: ['totalBookedCount'] }));
 
+const user = computed(() => usePage<SharedData>().props.auth.user);
+
+// Nama & email diisi dari akun yang login, tetap bisa diubah (mis. tiket untuk orang lain).
 const form = useForm({
-    full_name: '',
-    email: '',
+    full_name: user.value?.name ?? '',
+    email: user.value?.email ?? '',
     phone: '',
     identity_number: '',
     ticket_tier: 'festival',
@@ -82,16 +87,10 @@ const formatRupiah = (value: number) =>
 const activeTicket = ref<BookedTicket | null>(props.recentTicket ?? null);
 const receiptOpen = ref(Boolean(props.recentTicket));
 const copied = ref(false);
-const checkOpen = ref(false);
-const searchQuery = ref('');
-const searchError = ref('');
-const searching = ref(false);
-const menuOpen = ref(false);
 const openFaq = ref<number | null>(0);
 
 const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    menuOpen.value = false;
 };
 
 const openReceipt = (ticket: BookedTicket) => {
@@ -112,34 +111,10 @@ const submitForm = () => {
         onSuccess: (page) => {
             const ticket = (page.props as { recentTicket?: BookedTicket }).recentTicket;
             if (ticket) openReceipt(ticket);
-            form.reset('full_name', 'email', 'phone', 'identity_number', 'notes', 'agree_terms');
+            form.reset('phone', 'identity_number', 'notes', 'agree_terms');
             form.quantity = 1;
         },
     });
-};
-
-const searchTicket = async () => {
-    if (!searchQuery.value.trim()) {
-        searchError.value = 'Masukkan kode booking, email, atau NIK.';
-        return;
-    }
-    searching.value = true;
-    searchError.value = '';
-    try {
-        const response = await fetch(`/ticket/check?search=${encodeURIComponent(searchQuery.value.trim())}`);
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-            searchError.value = data.message ?? 'Tiket tidak ditemukan.';
-            return;
-        }
-        checkOpen.value = false;
-        searchQuery.value = '';
-        router.visit(`/ticket/${encodeURIComponent(data.ticket.booking_code)}`);
-    } catch {
-        searchError.value = 'Terjadi kesalahan. Silakan coba lagi.';
-    } finally {
-        searching.value = false;
-    }
 };
 
 const faqs = [
@@ -160,69 +135,9 @@ const faqs = [
 </script>
 
 <template>
-    <Head :title="`${event.title} - Pendaftaran Tiket Konser`">
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-        <link
-            href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap"
-            rel="stylesheet"
-        />
-    </Head>
+    <Head title="Pendaftaran Tiket Konser" />
 
-    <div class="min-h-screen bg-[#fffaf6] text-[#302d3d] selection:bg-[#d9c7eb] selection:text-[#302d3d]" style="font-family: 'DM Sans', sans-serif">
-        <header class="sticky top-0 z-30 border-b border-[#e9dfdb] bg-[#fffaf6]/95 backdrop-blur">
-            <div class="mx-auto flex h-[76px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-5 lg:px-8">
-                <button class="flex items-center gap-3 text-left" @click="scrollTo('top')">
-                    <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#cdb7e5] text-[#49365d]"><Ticket class="h-5 w-5" /></span>
-                    <span class="min-w-0"
-                        ><strong
-                            class="block truncate font-serif text-base leading-none text-[#49365d] sm:text-lg"
-                            style="font-family: 'Playfair Display', serif"
-                            >Neon Echoes</strong
-                        ><small class="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#a06c78] sm:text-[10px] sm:tracking-[0.18em]"
-                            >Festival 2026</small
-                        ></span
-                    >
-                </button>
-                <nav class="hidden items-center gap-7 text-sm font-semibold text-[#6e6878] md:flex">
-                    <button @click="scrollTo('lineup')">Lineup</button><button @click="scrollTo('tickets')">Tiket</button
-                    ><button @click="scrollTo('order')">Pesan</button><button @click="scrollTo('faq')">FAQ</button>
-                </nav>
-                <div class="flex items-center gap-2">
-                    <button
-                        class="hidden rounded-full border border-[#d9c8c0] px-4 py-2 text-sm font-semibold text-[#6e6878] transition hover:border-[#a06c78] hover:text-[#a06c78] sm:block"
-                        @click="checkOpen = true"
-                    >
-                        <Search class="mr-1 inline h-4 w-4" /> Cek tiket
-                    </button>
-                    <button
-                        class="rounded-full bg-[#a06c78] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#855968]"
-                        @click="scrollTo('order')"
-                    >
-                        Beli tiket
-                    </button>
-                    <button class="rounded-lg p-2 md:hidden" @click="menuOpen = !menuOpen"><Menu class="h-5 w-5" /></button>
-                </div>
-            </div>
-            <div v-if="menuOpen" class="border-t border-[#e9dfdb] bg-[#fffaf6] px-5 py-4 md:hidden">
-                <div class="flex flex-col gap-4 text-sm font-semibold">
-                    <button class="text-left" @click="scrollTo('lineup')">Lineup</button
-                    ><button class="text-left" @click="scrollTo('tickets')">Tiket</button
-                    ><button class="text-left" @click="scrollTo('order')">Pesan tiket</button
-                    ><button class="text-left" @click="scrollTo('faq')">FAQ</button
-                    ><button
-                        class="text-left text-[#a06c78]"
-                        @click="
-                            checkOpen = true;
-                            menuOpen = false;
-                        "
-                    >
-                        Cek e-ticket
-                    </button>
-                </div>
-            </div>
-        </header>
-
+    <SiteLayout>
         <div
             v-if="flash?.success && !receiptOpen"
             class="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#b9d8c8] bg-[#edf8f1] px-5 py-4 text-sm text-[#35644c]"
@@ -231,7 +146,7 @@ const faqs = [
             ><button v-if="recentTicket" class="font-bold underline" @click="openReceipt(recentTicket)">Lihat e-ticket</button>
         </div>
 
-        <main id="top">
+        <div id="top">
             <section class="mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-16 lg:grid-cols-[1.1fr_.9fr] lg:items-center lg:px-8 lg:pt-24">
                 <div>
                     <p class="mb-5 inline-flex rounded-full bg-[#f7dfd8] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-[#a05d61]">
@@ -338,8 +253,32 @@ const faqs = [
                     <div>
                         <p class="text-sm font-bold uppercase tracking-[0.16em] text-[#80629a]">Amankan tiket</p>
                         <h2 class="mt-2 font-serif text-4xl text-[#49365d]" style="font-family: 'Playfair Display', serif">Buat pesanan</h2>
-                        <p class="mt-3 text-[#716a78]">Isi data dengan benar. E-ticket akan dikirim ke alamat email yang kamu masukkan.</p>
-                        <form class="mt-8 grid gap-5 sm:grid-cols-2" @submit.prevent="submitForm">
+                        <p class="mt-3 text-[#716a78]">
+                            {{
+                                user
+                                    ? 'Isi data dengan benar. E-ticket akan dikirim ke alamat email yang kamu masukkan.'
+                                    : 'Masuk atau buat akun dulu supaya semua tiketmu tersimpan di halaman Tiket saya.'
+                            }}
+                        </p>
+                        <div v-if="!user" class="mt-8 rounded-2xl border border-[#ddd0e9] bg-[#fffaf6] p-6">
+                            <p class="font-bold text-[#49365d]">Pemesanan memerlukan akun</p>
+                            <p class="mt-2 text-sm leading-6 text-[#716a78]">
+                                Setelah masuk, kamu langsung kembali ke form ini. Pilihan kategori tiketmu di atas tetap bisa dilihat di ringkasan.
+                            </p>
+                            <div class="mt-5 flex flex-wrap gap-3">
+                                <Link
+                                    :href="route('order')"
+                                    class="rounded-xl bg-[#a06c78] px-5 py-3 font-bold text-white transition hover:bg-[#855968]"
+                                    ><LogIn class="mr-2 inline h-4 w-4" />Masuk untuk memesan</Link
+                                >
+                                <Link
+                                    :href="route('register')"
+                                    class="rounded-xl border border-[#d9c8c0] px-5 py-3 font-bold text-[#6e6878] hover:border-[#a06c78]"
+                                    >Buat akun</Link
+                                >
+                            </div>
+                        </div>
+                        <form v-else class="mt-8 grid gap-5 sm:grid-cols-2" @submit.prevent="submitForm">
                             <label class="sm:col-span-2"
                                 >Nama lengkap<input v-model="form.full_name" type="text" placeholder="Nama sesuai kartu identitas" /><small
                                     v-if="form.errors.full_name"
@@ -434,29 +373,6 @@ const faqs = [
                     </div>
                 </div>
             </section>
-        </main>
-
-        <footer class="border-t border-[#e9dfdb] bg-[#49365d] px-5 py-10 text-center text-sm text-[#e5dcef]">
-            <p class="font-serif text-xl text-white" style="font-family: 'Playfair Display', serif">Neon Echoes Festival</p>
-            <p class="mt-2">Satu malam untuk musik, teman, dan cerita baru.</p>
-            <p class="mt-5 text-xs text-[#bdb0cc]">© 2025 Neon Echoes Festival. Semua hak dilindungi.</p>
-        </footer>
-
-        <div v-if="checkOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#302d3d]/40 px-5" @click.self="checkOpen = false">
-            <div class="w-full max-w-md rounded-2xl bg-[#fffaf6] p-6 shadow-2xl">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-serif text-2xl text-[#49365d]" style="font-family: 'Playfair Display', serif">Cek e-ticket</h2>
-                    <button @click="checkOpen = false"><X class="h-5 w-5" /></button>
-                </div>
-                <p class="mt-2 text-sm text-[#817783]">Cari dengan kode booking, email, atau NIK.</p>
-                <form class="mt-6" @submit.prevent="searchTicket">
-                    <input v-model="searchQuery" autofocus type="text" placeholder="Contoh: NEON-2025-AB123" />
-                    <p v-if="searchError" class="mt-2 text-sm text-[#a05d61]">{{ searchError }}</p>
-                    <button :disabled="searching" class="mt-4 w-full rounded-xl bg-[#a06c78] py-3 font-bold text-white">
-                        {{ searching ? 'Mencari...' : 'Cari tiket' }}
-                    </button>
-                </form>
-            </div>
         </div>
 
         <div
@@ -506,7 +422,7 @@ const faqs = [
                 </button>
             </div>
         </div>
-    </div>
+    </SiteLayout>
 </template>
 
 <style scoped>
