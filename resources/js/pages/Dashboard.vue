@@ -71,10 +71,10 @@ const events = ref<{ at: string; text: string }[]>([]);
 const { status: liveStatus } = useTicketRealtime((change: TicketChange) => {
     events.value.unshift({
         at: new Date().toLocaleTimeString('id-ID'),
-        text: `${change.event} ${change.payload.booking_code} (${TIERS[change.payload.ticket_tier] ?? change.payload.ticket_tier}, ${change.payload.status})`,
+        text: `${change.new.last_event ?? change.eventType} pada tabel tiket (total ${change.new.total} pesanan)`,
     });
     events.value = events.value.slice(0, 50);
-    // Data lengkap (yang ada NIK/email) tetap diambil lewat Laravel, bukan dari payload realtime.
+    // Realtime hanya memberi tahu "ada perubahan". Data lengkap (yang ada NIK/email) diambil lewat Laravel.
     router.reload({ only: ['tickets', 'stats'] });
 });
 
