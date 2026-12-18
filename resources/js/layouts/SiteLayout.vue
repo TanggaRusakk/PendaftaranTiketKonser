@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import CheckTicketDialog from '@/components/CheckTicketDialog.vue';
+import { useSupabase } from '@/lib/supabase';
 import type { SharedData } from '@/types';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, LogOut, Menu, Search, Settings, Ticket, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
@@ -34,6 +35,16 @@ const openCheck = () => {
     menuOpen.value = false;
     checkOpen.value = true;
 };
+
+// Keluar dari Supabase Auth (hapus sesi di browser) lalu dari sesi Laravel.
+const supabase = useSupabase();
+async function logout() {
+    accountOpen.value = menuOpen.value = false;
+    await supabase()
+        .then((client) => client.auth.signOut({ scope: 'local' }))
+        .catch(() => {});
+    router.post(route('logout'));
+}
 </script>
 
 <template>
@@ -112,15 +123,14 @@ const openCheck = () => {
                             >
                                 <Settings class="h-4 w-4" /> Pengaturan akun
                             </Link>
-                            <Link
+                            <button
+                                type="button"
                                 role="menuitem"
-                                :href="route('logout')"
-                                method="post"
-                                as="button"
                                 class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-muted"
+                                @click="logout"
                             >
                                 <LogOut class="h-4 w-4" /> Keluar
-                            </Link>
+                            </button>
                         </div>
                     </div>
 
@@ -161,7 +171,7 @@ const openCheck = () => {
                             >{{ l.label }}</Link
                         >
                         <Link :href="route('profile.edit')" class="rounded-lg px-2 py-2.5 hover:bg-muted">Pengaturan akun</Link>
-                        <Link :href="route('logout')" method="post" as="button" class="rounded-lg px-2 py-2.5 text-left hover:bg-muted">Keluar</Link>
+                        <button type="button" class="rounded-lg px-2 py-2.5 text-left hover:bg-muted" @click="logout">Keluar</button>
                     </template>
                     <Link v-else :href="route('login')" class="rounded-lg px-2 py-2.5 hover:bg-muted">Masuk</Link>
                 </nav>

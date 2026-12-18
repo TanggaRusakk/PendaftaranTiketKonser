@@ -6,34 +6,50 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthBase from '@/layouts/AuthLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { authMessage, startLaravelSession, useSupabase } from '@/lib/supabase';
+import { Head } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
+import { onMounted, reactive, ref } from 'vue';
 
-defineProps<{
-    status?: string;
-    canResetPassword: boolean;
-}>();
+const supabase = useSupabase();
+const form = reactive({ email: '', password: '', remember: false });
+const error = ref('');
+const processing = ref(false);
 
-const form = useForm({
-    email: '',
-    password: '',
-    remember: false,
-});
-
-const submit = () => {
-    form.post(route('login'), {
-        onFinish: () => form.reset('password'),
+function enterLaravel(accessToken: string) {
+    processing.value = true;
+    startLaravelSession(accessToken, form.remember, {
+        onError: (message) => (error.value = message),
+        onFinish: () => (processing.value = false),
     });
-};
+}
+
+// Supabase Auth: login dengan email + password.
+async function submit() {
+    processing.value = true;
+    error.value = '';
+    try {
+        const { data, error: e } = await (await supabase()).auth.signInWithPassword({ email: form.email.trim(), password: form.password });
+        if (e) throw e;
+        enterLaravel(data.session.access_token);
+    } catch (e) {
+        error.value = authMessage(e as Error);
+        form.password = '';
+        processing.value = false;
+    }
+}
+
+// Datang dari link konfirmasi email (atau sesi Supabase masih aktif): langsung masuk.
+onMounted(async () => {
+    const client = await supabase().catch(() => null);
+    const session = client && (await client.auth.getSession()).data.session;
+    if (session) enterLaravel(session.access_token);
+});
 </script>
 
 <template>
     <AuthBase title="Masuk" description="Masuk untuk memesan tiket dan melihat e-ticket milikmu.">
         <Head title="Masuk" />
-
-        <div v-if="status" class="mb-4 text-center text-sm font-medium text-green-600">
-            {{ status }}
-        </div>
 
         <form @submit.prevent="submit" class="flex flex-col gap-6">
             <div class="grid gap-6">
@@ -49,13 +65,12 @@ const submit = () => {
                         v-model="form.email"
                         placeholder="nama@email.com"
                     />
-                    <InputError :message="form.errors.email" />
                 </div>
 
                 <div class="grid gap-2">
                     <div class="flex items-center justify-between">
                         <Label for="password">Password</Label>
-                        <TextLink v-if="canResetPassword" :href="route('password.request')" class="text-sm" tabindex="5"> Lupa password? </TextLink>
+                        <TextLink :href="route('password.request')" class="text-sm" tabindex="5"> Lupa password? </TextLink>
                     </div>
                     <Input
                         id="password"
@@ -66,7 +81,7 @@ const submit = () => {
                         v-model="form.password"
                         placeholder="Password akunmu"
                     />
-                    <InputError :message="form.errors.password" />
+                    <InputError :message="error" />
                 </div>
 
                 <div class="flex items-center justify-between" tabindex="3">
@@ -76,8 +91,8 @@ const submit = () => {
                     </Label>
                 </div>
 
-                <Button type="submit" class="mt-2 h-11 w-full" tabindex="4" :disabled="form.processing">
-                    <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
+                <Button type="submit" class="mt-2 h-11 w-full" tabindex="4" :disabled="processing">
+                    <LoaderCircle v-if="processing" class="h-4 w-4 animate-spin" />
                     Masuk
                 </Button>
             </div>

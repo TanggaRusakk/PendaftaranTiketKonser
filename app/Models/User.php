@@ -41,7 +41,9 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return in_array(strtolower($this->email), config('app.admin_emails'), true);
+        // Email harus sudah terverifikasi supaya status admin tidak bisa diklaim dengan email orang lain.
+        return $this->email_verified_at !== null
+            && in_array(strtolower($this->email), config('app.admin_emails'), true);
     }
 
     /**

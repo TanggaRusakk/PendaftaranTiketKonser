@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { authMessage, useSupabase } from '@/lib/supabase';
+import { type SharedData } from '@/types';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 // Components
@@ -21,16 +23,39 @@ import { Label } from '@/components/ui/label';
 
 const passwordInput = ref<HTMLInputElement | null>(null);
 
+const supabase = useSupabase();
+const page = usePage<SharedData>();
+
 const form = useForm({
     password: '',
+    access_token: '',
 });
 
-const deleteUser = (e: Event) => {
+// Password dicek oleh Supabase Auth (login ulang); Laravel menerima access token baru sebagai bukti, bukan password-nya.
+const deleteUser = async (e: Event) => {
     e.preventDefault();
+    form.clearErrors();
+    form.processing = true;
 
-    form.delete(route('profile.destroy'), {
+    let client;
+    try {
+        client = await supabase();
+        const { data, error } = await client.auth.signInWithPassword({ email: page.props.auth.user!.email, password: form.password });
+        if (error) throw new Error('Password salah.');
+        form.access_token = data.session.access_token;
+    } catch (err) {
+        form.processing = false;
+        form.setError('password', authMessage(err as Error));
+        passwordInput.value?.focus();
+        return;
+    }
+
+    form.transform(({ access_token }) => ({ access_token })).delete(route('profile.destroy'), {
         preserveScroll: true,
-        onSuccess: () => closeModal(),
+        onSuccess: () => {
+            client.auth.signOut({ scope: 'local' });
+            closeModal();
+        },
         onError: () => passwordInput.value?.focus(),
         onFinish: () => form.reset(),
     });

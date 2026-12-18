@@ -1,14 +1,13 @@
+import { getSupabase } from '@/lib/supabase';
 import type { SharedData } from '@/types';
 import { usePage } from '@inertiajs/vue3';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { onMounted, onUnmounted, ref } from 'vue';
 
 export type TicketChange = {
     eventType: 'INSERT' | 'UPDATE' | 'DELETE';
     new: { id: number; total: number; last_event: 'INSERT' | 'UPDATE' | 'DELETE' | null; updated_at: string };
 };
-
-let client: SupabaseClient | null = null;
 
 /**
  * Realtime sesuai materi: subscribe `postgres_changes` pada tabel yang sudah di-"Enable Realtime".
@@ -17,21 +16,16 @@ let client: SupabaseClient | null = null;
 export function useTicketRealtime(onChange: (change: TicketChange) => void) {
     const status = ref<'off' | 'connecting' | 'live' | 'error'>('off');
     const page = usePage<SharedData>();
-    let channel: ReturnType<SupabaseClient['channel']> | null = null;
+    let client: SupabaseClient | null = null;
+    let channel: RealtimeChannel | null = null;
     let unmounted = false;
 
     onMounted(async () => {
-        const { url, key } = page.props.supabase ?? {};
-        if (!url || !key) return; // Supabase belum dikonfigurasi (mis. lokal pakai SQLite)
+        if (!page.props.supabase?.url) return; // Supabase belum dikonfigurasi (mis. lokal pakai SQLite)
 
         status.value = 'connecting';
-        // Lazy-load supaya halaman tidak menunggu library realtime (~60 kB gzip).
-        const { createClient } = await import('@supabase/supabase-js');
+        client = await getSupabase(page.props.supabase);
         if (unmounted) return;
-        client ??= createClient(url, key, {
-            auth: { persistSession: false },
-            realtime: { params: { eventsPerSecond: 10 } },
-        });
         channel = client
             .channel('realtime-ticket-activity')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'ticket_activity' }, (payload) => {

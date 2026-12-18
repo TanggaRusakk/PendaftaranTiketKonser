@@ -32,6 +32,9 @@ return [
     'supabase' => [
         'url' => env('SUPABASE_URL'),
         'publishable_key' => env('SUPABASE_PUBLISHABLE_KEY'),
+        // Hanya di server (opsional): dipakai untuk ikut menghapus akun Supabase saat user menghapus akunnya.
+        // JANGAN pernah dibagikan ke frontend.
+        'secret_key' => env('SUPABASE_SECRET_KEY'),
     ],
 
     'slack' => [

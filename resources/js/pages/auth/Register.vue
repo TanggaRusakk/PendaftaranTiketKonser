@@ -5,39 +5,81 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthBase from '@/layouts/AuthLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { authMessage, startLaravelSession, useSupabase } from '@/lib/supabase';
+import { Head } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
+import { reactive, ref } from 'vue';
 
-const form = useForm({
-    name: '',
-    email: '',
-    password: '',
-    password_confirmation: '',
-});
+const supabase = useSupabase();
+const form = reactive({ name: '', email: '', password: '', password_confirmation: '' });
+const error = ref('');
+const sent = ref(false);
+const processing = ref(false);
 
-const submit = () => {
-    form.post(route('register'), {
-        onFinish: () => form.reset('password', 'password_confirmation'),
-    });
-};
+// Supabase Auth: daftar dengan email + password; nama disimpan di user_metadata.
+async function submit() {
+    error.value = '';
+    if (form.password.length < 8) return (error.value = 'Password minimal 8 karakter.');
+    if (form.password !== form.password_confirmation) return (error.value = 'Konfirmasi password tidak sama.');
+
+    processing.value = true;
+    try {
+        const { data, error: e } = await (
+            await supabase()
+        ).auth.signUp({
+            email: form.email.trim(),
+            password: form.password,
+            options: { data: { name: form.name.trim() }, emailRedirectTo: `${location.origin}/login` },
+        });
+        if (e) throw e;
+
+        // Email yang sudah terdaftar tidak memberi error (agar akun tidak bisa ditebak): identities kosong.
+        if (data.user?.identities?.length === 0) throw new Error('User already registered');
+
+        if (data.session) {
+            // Konfirmasi email dimatikan di Supabase: langsung masuk.
+            startLaravelSession(data.session.access_token, false, {
+                onError: (message) => (error.value = message),
+                onFinish: () => (processing.value = false),
+            });
+            return;
+        }
+        sent.value = true; // Supabase mengirim email konfirmasi lebih dulu
+    } catch (e) {
+        error.value = authMessage(e as Error);
+    }
+    processing.value = false;
+}
 </script>
 
 <template>
     <AuthBase title="Buat akun" description="Satu akun untuk memesan tiket dan menyimpan semua e-ticket kamu.">
         <Head title="Daftar" />
 
-        <form @submit.prevent="submit" class="flex flex-col gap-6">
+        <div v-if="sent" class="rounded-xl bg-[#e7f2eb] p-4 text-sm leading-6 text-[#35644c]" role="status">
+            Akun dibuat. Kami mengirim link konfirmasi ke <strong>{{ form.email }}</strong
+            >. Klik link itu untuk masuk.
+        </div>
+
+        <form v-else @submit.prevent="submit" class="flex flex-col gap-6">
             <div class="grid gap-6">
                 <div class="grid gap-2">
                     <Label for="name">Nama lengkap</Label>
-                    <Input id="name" type="text" required autofocus tabindex="1" autocomplete="name" v-model="form.name" placeholder="Nama sesuai kartu identitas" />
-                    <InputError :message="form.errors.name" />
+                    <Input
+                        id="name"
+                        type="text"
+                        required
+                        autofocus
+                        tabindex="1"
+                        autocomplete="name"
+                        v-model="form.name"
+                        placeholder="Nama sesuai kartu identitas"
+                    />
                 </div>
 
                 <div class="grid gap-2">
                     <Label for="email">Email</Label>
                     <Input id="email" type="email" required tabindex="2" autocomplete="email" v-model="form.email" placeholder="nama@email.com" />
-                    <InputError :message="form.errors.email" />
                 </div>
 
                 <div class="grid gap-2">
@@ -51,7 +93,6 @@ const submit = () => {
                         v-model="form.password"
                         placeholder="Minimal 8 karakter"
                     />
-                    <InputError :message="form.errors.password" />
                 </div>
 
                 <div class="grid gap-2">
@@ -65,11 +106,11 @@ const submit = () => {
                         v-model="form.password_confirmation"
                         placeholder="Ketik ulang password"
                     />
-                    <InputError :message="form.errors.password_confirmation" />
+                    <InputError :message="error" />
                 </div>
 
-                <Button type="submit" class="mt-2 h-11 w-full" tabindex="5" :disabled="form.processing">
-                    <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
+                <Button type="submit" class="mt-2 h-11 w-full" tabindex="5" :disabled="processing">
+                    <LoaderCircle v-if="processing" class="h-4 w-4 animate-spin" />
                     Buat akun
                 </Button>
             </div>
