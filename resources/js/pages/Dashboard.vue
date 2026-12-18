@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Input } from '@/components/ui/input';
-import { useTicketRealtime, type TicketChange } from '@/composables/useTicketRealtime';
+import { useTicketRealtime } from '@/composables/useTicketRealtime';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
 import { Trash2 } from 'lucide-vue-next';
-import { reactive, ref } from 'vue';
+import { reactive } from 'vue';
 
 type Ticket = {
     id: number;
@@ -66,24 +66,8 @@ function deleteTicket(ticket: Ticket) {
 }
 
 // ===== Realtime (Supabase) =====
-const events = ref<{ at: string; text: string }[]>([]);
-
-const { status: liveStatus } = useTicketRealtime((change: TicketChange) => {
-    events.value.unshift({
-        at: new Date().toLocaleTimeString('id-ID'),
-        text: `${change.new.last_event ?? change.eventType} pada tabel tiket (total ${change.new.total} pesanan)`,
-    });
-    events.value = events.value.slice(0, 50);
-    // Realtime hanya memberi tahu "ada perubahan". Data lengkap (yang ada NIK/email) diambil lewat Laravel.
-    router.reload({ only: ['tickets', 'stats'] });
-});
-
-const LIVE_LABEL = {
-    off: { text: 'Realtime nonaktif', cls: 'bg-muted text-muted-foreground' },
-    connecting: { text: 'Menghubungkan…', cls: 'bg-muted text-muted-foreground' },
-    live: { text: 'Realtime aktif', cls: 'bg-[#e7f2eb] text-[#35644c]' },
-    error: { text: 'Realtime terputus', cls: 'bg-[#f7e3e3] text-[#8f3f45]' },
-};
+// Realtime hanya memberi tahu "ada perubahan". Data lengkap (yang ada NIK/email) diambil lewat Laravel.
+useTicketRealtime(() => router.reload({ only: ['tickets', 'stats'] }));
 </script>
 
 <template>
@@ -91,10 +75,7 @@ const LIVE_LABEL = {
 
     <AppLayout>
         <div class="flex flex-col gap-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h1 class="font-serif text-4xl text-[#49365d]">Kelola tiket</h1>
-                <span class="rounded-full px-3 py-1 text-xs" :class="LIVE_LABEL[liveStatus].cls">{{ LIVE_LABEL[liveStatus].text }}</span>
-            </div>
+            <h1 class="font-serif text-4xl text-[#49365d]">Kelola tiket</h1>
 
             <div class="grid gap-4 md:grid-cols-3">
                 <div class="rounded-xl border border-border bg-card p-4">
@@ -175,16 +156,6 @@ const LIVE_LABEL = {
                         </tr>
                     </tbody>
                 </table>
-            </div>
-
-            <div class="rounded-xl border border-border bg-card p-4">
-                <h2 class="text-sm font-semibold">Log realtime Supabase</h2>
-                <p v-if="!events.length" class="mt-2 text-xs text-muted-foreground">
-                    Belum ada perubahan. Coba pesan tiket dari halaman utama di tab lain.
-                </p>
-                <ul v-else class="mt-2 max-h-48 space-y-1 overflow-y-auto font-mono text-xs text-muted-foreground">
-                    <li v-for="(e, i) in events" :key="i">{{ e.at }} {{ e.text }}</li>
-                </ul>
             </div>
         </div>
     </AppLayout>
