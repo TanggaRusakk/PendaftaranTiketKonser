@@ -41,15 +41,9 @@ const MESSAGES: Record<string, string> = {
     'User already registered': 'Email ini sudah terdaftar. Silakan masuk.',
     'Auth session missing!': 'Sesi login Supabase sudah habis. Silakan keluar lalu masuk lagi.',
     'New password should be different from the old password.': 'Password baru harus berbeda dari password lama.',
+    // Muncul kalau "Confirm email" di Supabase masih menyala, padahal aplikasi tidak lagi memakai email.
+    'Error sending confirmation email': 'Pendaftaran sedang tidak bisa diproses. Hubungi panitia.',
 };
 
-// Supabase gagal mengirim email (SMTP mati/diblokir), mis. "Error sending confirmation email" / "Error sending recovery email".
-export const isMailFailure = (e: { message: string }) => /error sending .*email/i.test(e.message);
-
 export const authMessage = (e: { message: string }) =>
-    MESSAGES[e.message] ??
-    (isMailFailure(e)
-        ? 'Email dari kami sedang tidak bisa dikirim. Coba lagi nanti atau hubungi panitia.'
-        : /rate limit/i.test(e.message)
-          ? 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.'
-          : e.message);
+    MESSAGES[e.message] ?? (/rate limit/i.test(e.message) ? 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.' : e.message);

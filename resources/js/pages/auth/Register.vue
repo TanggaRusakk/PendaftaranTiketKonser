@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthBase from '@/layouts/AuthLayout.vue';
-import { authMessage, isMailFailure, startLaravelSession, useSupabase } from '@/lib/supabase';
-import { Head, router } from '@inertiajs/vue3';
+import { authMessage, startLaravelSession, useSupabase } from '@/lib/supabase';
+import { Head } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
 import { reactive, ref } from 'vue';
 
@@ -46,42 +46,9 @@ async function submit() {
         }
         sent.value = true; // Supabase mengirim email konfirmasi lebih dulu
     } catch (e) {
-        if (isMailFailure(e as Error)) return registerWithoutEmail();
         error.value = authMessage(e as Error);
     }
     processing.value = false;
-}
-
-// Server email mati: minta server membuat akun tanpa email konfirmasi, lalu login lewat Supabase Auth seperti biasa.
-function registerWithoutEmail() {
-    router.post(
-        route('auth.register-without-email'),
-        { name: form.name.trim(), email: form.email.trim().toLowerCase(), password: form.password },
-        {
-            preserveState: true,
-            preserveScroll: true,
-            onSuccess: async () => {
-                try {
-                    const { data, error: e } = await (
-                        await supabase()
-                    ).auth.signInWithPassword({ email: form.email.trim(), password: form.password });
-                    if (e) throw e;
-                    startLaravelSession(data.session.access_token, false, {
-                        onError: (message) => (error.value = message),
-                        onFinish: () => (processing.value = false),
-                    });
-                } catch (e) {
-                    error.value = authMessage(e as Error);
-                    processing.value = false;
-                }
-            },
-            onError: (errors) => {
-                if (errors.status === 'confirmation_sent') sent.value = true;
-                else error.value = errors.email ?? errors.password ?? errors.name ?? 'Pendaftaran gagal. Silakan coba lagi.';
-                processing.value = false;
-            },
-        },
-    );
 }
 </script>
 

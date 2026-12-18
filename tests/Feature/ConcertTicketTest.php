@@ -2,11 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Mail\ConcertTicket as ConcertTicketMail;
 use App\Models\ConcertTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ConcertTicketTest extends TestCase
@@ -25,32 +23,8 @@ class ConcertTicketTest extends TestCase
         );
     }
 
-    public function test_order_still_succeeds_when_the_mailer_fails(): void
-    {
-        Mail::shouldReceive('to')->andThrow(new \RuntimeException('550 5.3.2 Sending emails from this account has been disabled.'));
-
-        $response = $this->actingAs(User::factory()->create())->post('/ticket/register', [
-            'full_name' => 'Budi Santoso',
-            'email' => 'budi.santoso@example.com',
-            'phone' => '081234567890',
-            'identity_number' => '3201012345670001',
-            'ticket_tier' => 'festival',
-            'quantity' => 1,
-            'payment_method' => 'qris',
-            'agree_terms' => true,
-        ]);
-
-        $response->assertRedirect('/');
-        $response->assertSessionHas('email_sent', false);
-        $response->assertSessionHas('recent_ticket_code');
-        $this->assertStringContainsString('belum bisa dikirim', session('success'));
-        $this->assertDatabaseHas('concert_tickets', ['email' => 'budi.santoso@example.com']);
-    }
-
     public function test_user_can_register_concert_ticket(): void
     {
-        Mail::fake();
-
         $payload = [
             'full_name' => 'Budi Santoso',
             'email' => 'budi.santoso@example.com',
@@ -69,11 +43,6 @@ class ConcertTicketTest extends TestCase
         $response->assertRedirect('/');
         $response->assertSessionHas('success');
         $response->assertSessionHas('recent_ticket_code');
-
-        Mail::assertSent(ConcertTicketMail::class, function ($mail) {
-            return $mail->hasTo('budi.santoso@example.com')
-                && $mail->user_name === 'Budi Santoso';
-        });
 
         $this->assertDatabaseHas('concert_tickets', [
             'full_name' => 'Budi Santoso',
@@ -205,33 +174,5 @@ class ConcertTicketTest extends TestCase
             ->where('ticket.booking_code', 'NEON-2027-DETAIL')
             ->where('ticket.full_name', 'Dina Pratama')
         );
-    }
-
-    public function test_mailable_can_be_rendered(): void
-    {
-        $ticket = new ConcertTicket([
-            'booking_code' => 'NEON-2025-MAIL1',
-            'full_name' => 'Raditya Danendra',
-            'email' => 'raditya@example.com',
-            'phone' => '081234567890',
-            'identity_number' => '3171012345670001',
-            'ticket_tier' => 'vip',
-            'ticket_price' => 1750000,
-            'quantity' => 2,
-            'subtotal' => 3500000,
-            'tax_amount' => 350000,
-            'admin_fee' => 5000,
-            'total_price' => 3855000,
-            'payment_method' => 'qris',
-            'status' => 'CONFIRMED',
-        ]);
-
-        $mailable = new ConcertTicketMail('raditya@example.com', 'Raditya Danendra', $ticket);
-
-        $html = $mailable->render();
-
-        $this->assertStringContainsString('Raditya Danendra', $html);
-        $this->assertStringContainsString('NEON-2025-MAIL1', $html);
-        $this->assertStringContainsString('Rp 3.855.000', $html);
     }
 }

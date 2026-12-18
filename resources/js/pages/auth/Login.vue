@@ -68,10 +68,7 @@ onMounted(async () => {
                 </div>
 
                 <div class="grid gap-2">
-                    <div class="flex items-center justify-between">
-                        <Label for="password">Password</Label>
-                        <TextLink :href="route('password.request')" class="text-sm" tabindex="5"> Lupa password? </TextLink>
-                    </div>
+                    <Label for="password">Password</Label>
                     <Input
                         id="password"
                         type="password"
