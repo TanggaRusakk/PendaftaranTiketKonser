@@ -83,6 +83,68 @@ test('an email already linked to another Supabase account is refused', function 
     $this->assertGuest();
 });
 
+// ===== Cadangan saat email konfirmasi Supabase gagal terkirim =====
+
+function fakeSignup(int $status, array $body, int $adminStatus = 200): void
+{
+    Http::fake([
+        'demo.supabase.co/auth/v1/signup*' => Http::response($body, $status),
+        'demo.supabase.co/auth/v1/admin/users' => Http::response(['id' => SUPABASE_ID, 'email' => 'budi@example.com'], $adminStatus),
+    ]);
+}
+
+$registration = ['name' => 'Budi Santoso', 'email' => 'budi@example.com', 'password' => 'rahasia-123'];
+
+test('when Supabase cannot send the confirmation email, the account is created without it', function () use ($registration) {
+    config(['services.supabase.secret_key' => 'sb_secret_test']);
+    fakeSignup(500, ['code' => 500, 'error_code' => 'unexpected_failure', 'msg' => 'Error sending confirmation email']);
+
+    $this->from('/register')->post('/auth/supabase/register-without-email', $registration)
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/register');
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://demo.supabase.co/auth/v1/admin/users'
+        && $request['email_confirm'] === true
+        && $request['user_metadata']['email_unverified'] === true
+        && $request->hasHeader('apikey', 'sb_secret_test'));
+});
+
+test('no fallback account is created while email can be sent', function () use ($registration) {
+    config(['services.supabase.secret_key' => 'sb_secret_test']);
+    fakeSignup(200, ['id' => SUPABASE_ID]);
+
+    $this->post('/auth/supabase/register-without-email', $registration)->assertSessionHasErrors(['status' => 'confirmation_sent']);
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/admin/users'));
+});
+
+test('without the secret key the fallback reports the mail problem instead of failing silently', function () use ($registration) {
+    config(['services.supabase.secret_key' => null]);
+    fakeSignup(500, ['msg' => 'Error sending confirmation email']);
+
+    $this->post('/auth/supabase/register-without-email', $registration)->assertSessionHasErrors('email');
+});
+
+test('an account made without email confirmation cannot take over an existing account or become admin', function () {
+    config(['app.admin_emails' => ['budi@example.com']]);
+    User::factory()->create(['email' => 'budi@example.com']);
+    fakeSupabaseUser(['user_metadata' => ['name' => 'Budi', 'email_unverified' => true]]);
+
+    $this->post('/auth/supabase', ['access_token' => 'valid-token'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+});
+
+test('a new account made without email confirmation logs in but is not verified', function () {
+    config(['app.admin_emails' => ['budi@example.com']]);
+    fakeSupabaseUser(['user_metadata' => ['name' => 'Budi', 'email_unverified' => true]]);
+
+    $this->post('/auth/supabase', ['access_token' => 'valid-token'])->assertRedirect('/dashboard');
+
+    $user = User::firstWhere('supabase_id', SUPABASE_ID);
+    expect($user->email_verified_at)->toBeNull()
+        ->and($user->isAdmin())->toBeFalse();
+});
+
 test('users can logout', function () {
     $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect('/');
 

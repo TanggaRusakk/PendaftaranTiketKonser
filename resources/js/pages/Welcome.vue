@@ -56,7 +56,7 @@ const props = defineProps<{
     event: EventData;
     totalBookedCount: number;
     recentTicket?: BookedTicket | null;
-    flash?: { success?: string; error?: string };
+    flash?: { success?: string; error?: string; emailSent?: boolean };
 }>();
 
 // Jumlah tiket terverifikasi ikut ter-update realtime saat ada pesanan baru dari pengunjung lain.
@@ -413,9 +413,14 @@ const faqs = [
                         <dd class="font-bold text-[#a06c78]">{{ formatRupiah(activeTicket.total_price) }}</dd>
                     </div>
                 </dl>
-                <div class="mt-6 rounded-xl bg-[#e7f2eb] p-4 text-sm leading-6 text-[#35644c]">
+                <div v-if="flash?.emailSent !== false" class="mt-6 rounded-xl bg-[#e7f2eb] p-4 text-sm leading-6 text-[#35644c]">
                     <CheckCircle2 class="mr-1 inline h-4 w-4" /> E-ticket dikirim ke <strong>{{ activeTicket.email }}</strong
                     >. Bawa kartu identitas asli saat penukaran wristband.
+                </div>
+                <div v-else class="mt-6 rounded-xl bg-[#fbeedc] p-4 text-sm leading-6 text-[#8a5a1f]" role="status">
+                    E-ticket belum bisa dikirim ke <strong>{{ activeTicket.email }}</strong
+                    >, tapi pesananmu sudah tercatat. Simpan kode booking di atas; e-ticket bisa dibuka kapan saja di halaman Tiket saya. Bawa kartu
+                    identitas asli saat penukaran wristband.
                 </div>
                 <button class="mt-5 w-full rounded-xl border border-[#d9c8c0] py-3 font-bold text-[#6e6878]" @click="receiptOpen = false">
                     Tutup

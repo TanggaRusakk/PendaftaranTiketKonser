@@ -25,6 +25,28 @@ class ConcertTicketTest extends TestCase
         );
     }
 
+    public function test_order_still_succeeds_when_the_mailer_fails(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('550 5.3.2 Sending emails from this account has been disabled.'));
+
+        $response = $this->actingAs(User::factory()->create())->post('/ticket/register', [
+            'full_name' => 'Budi Santoso',
+            'email' => 'budi.santoso@example.com',
+            'phone' => '081234567890',
+            'identity_number' => '3201012345670001',
+            'ticket_tier' => 'festival',
+            'quantity' => 1,
+            'payment_method' => 'qris',
+            'agree_terms' => true,
+        ]);
+
+        $response->assertRedirect('/');
+        $response->assertSessionHas('email_sent', false);
+        $response->assertSessionHas('recent_ticket_code');
+        $this->assertStringContainsString('belum bisa dikirim', session('success'));
+        $this->assertDatabaseHas('concert_tickets', ['email' => 'budi.santoso@example.com']);
+    }
+
     public function test_user_can_register_concert_ticket(): void
     {
         Mail::fake();

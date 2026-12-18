@@ -13,6 +13,11 @@ Route::middleware('guest')->group(function () {
     Route::post('auth/supabase', [SupabaseSessionController::class, 'store'])
         ->middleware('throttle:10,1')
         ->name('auth.supabase');
+
+    // Cadangan kalau email konfirmasi Supabase gagal terkirim.
+    Route::post('auth/supabase/register-without-email', [SupabaseSessionController::class, 'registerWithoutEmail'])
+        ->middleware('throttle:5,1')
+        ->name('auth.register-without-email');
 });
 
 // Link dari email reset password Supabase membawa sesi pemulihan; halaman ini bisa dibuka login maupun tidak.

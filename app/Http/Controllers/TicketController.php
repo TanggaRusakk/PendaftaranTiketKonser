@@ -141,6 +141,7 @@ class TicketController extends Controller
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'emailSent' => $request->session()->get('email_sent', true),
             ],
         ]);
     }
@@ -211,7 +212,9 @@ class TicketController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        // Kirim E-Ticket ke email pemesan
+        // Kirim E-Ticket ke email pemesan. Kalau mailer gagal (SMTP mati, akun diblokir, dll.),
+        // pesanan tetap sah; pemesan diberi tahu dan tetap bisa membuka e-ticket di website.
+        $emailSent = true;
         try {
             Mail::to($ticket->email)->send(
                 new ConcertTicketMail(
@@ -222,11 +225,17 @@ class TicketController extends Controller
                 )
             );
         } catch (\Throwable $e) {
-            Log::error('Gagal mengirim e-ticket ke email pemesan: ' . $e->getMessage());
+            $emailSent = false;
+            Log::error('Gagal mengirim e-ticket ke email pemesan: ' . $e->getMessage(), ['booking_code' => $ticket->booking_code]);
         }
 
+        $message = $emailSent
+            ? 'Pendaftaran tiket konser berhasil! E-Ticket dan kode booking telah diterbitkan dan dikirimkan ke email ' . $ticket->email . '.'
+            : 'Pendaftaran tiket konser berhasil dan kode booking sudah terbit, tetapi e-ticket belum bisa dikirim ke email ' . $ticket->email . '. Simpan kode booking ini; e-ticket tetap bisa dibuka di halaman Tiket saya atau lewat Cek tiket.';
+
         return redirect()->route('home')
-            ->with('success', 'Pendaftaran tiket konser berhasil! E-Ticket dan kode booking telah diterbitkan dan dikirimkan ke email ' . $ticket->email . '.')
+            ->with('success', $message)
+            ->with('email_sent', $emailSent)
             ->with('recent_ticket_code', $ticket->booking_code);
     }
 
